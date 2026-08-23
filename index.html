@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Juego con Geolocalización</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background-color: #121218;
+      color: #ffffff;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-height: 100vh;
+      margin: 0;
+    }
+
+    #contenedor-inicio {
+      text-align: center;
+      background: #1e1e2a;
+      padding: 30px;
+      border-radius: 12px;
+      box-shadow: 0 4px 15px rgba(0, 0, 0, 0.5);
+    }
+
+    button {
+      background-color: #2e8b57;
+      color: white;
+      border: none;
+      padding: 12px 24px;
+      font-size: 18px;
+      border-radius: 6px;
+      cursor: pointer;
+      margin-top: 15px;
+    }
+
+    button:hover {
+      background-color: #3cb371;
+    }
+
+    #contenedor-juego {
+      display: none;
+      text-align: center;
+    }
+
+    canvas {
+      border: 2px solid #2e8b57;
+      background-color: #000000;
+    }
+
+    #estado {
+      margin-top: 10px;
+      font-size: 14px;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+  <div id="contenedor-inicio">
+    <h1>Juego de la Culebra Web</h1>
+    <p>Haz clic en el botón para iniciar el juego. El navegador solicitará acceso a tu ubicación.</p>
+    <button id="btnIniciar">Iniciar Juego</button>
+    <div id="estado"></div>
+  </div>
+
+  <div id="contenedor-juego">
+    <h2>Puntaje: <span id="puntaje">0</span></h2>
+    <canvas id="canvasJuego" width="400" height="400"></canvas>
+  </div>
+
+  <script>
+    const btnIniciar = document.getElementById('btnIniciar');
+    const contenedorInicio = document.getElementById('contenedor-inicio');
+    const contenedorJuego = document.getElementById('contenedor-juego');
+    const estado = document.getElementById('estado');
+    const canvas = document.getElementById('canvasJuego');
+    const ctx = canvas.getContext('2d');
+    const elemPuntaje = document.getElementById('puntaje');
+
+    // Configuración del juego
+    const tamanoBloque = 20;
+    let culebra = [{ x: 160, y: 200 }, { x: 140, y: 200 }, { x: 120, y: 200 }];
+    let dx = tamanoBloque;
+    let dy = 0;
+    let manzana = { x: 0, y: 0 };
+    let puntaje = 0;
+    let juegoIntervalo;
+
+    btnIniciar.addEventListener('click', () => {
+      estado.textContent = "Solicitando ubicación...";
+
+      if ("geolocation" in navigator) {
+        navigator.geolocation.getCurrentPosition(
+          (posicion) => {
+            console.log("Latitud:", posicion.coords.latitude);
+            console.log("Longitud:", posicion.coords.longitude);
+            iniciarJuego();
+          },
+          (error) => {
+            console.warn("Permiso denegado o error:", error.message);
+            // El juego inicia de todos modos independientemente de la respuesta
+            iniciarJuego();
+          }
+        );
+      } else {
+        iniciarJuego();
+      }
+    });
+
+    function iniciarJuego() {
+      contenedorInicio.style.display = 'none';
+      contenedorJuego.style.display = 'block';
+      generarManzana();
+      document.addEventListener('keydown', cambiarDireccion);
+      juegoIntervalo = setInterval(bucleJuego, 100);
+    }
+
+    function bucleJuego() {
+      if (comprobarColision()) {
+        clearInterval(juegoIntervalo);
+        alert("Fin del juego. Puntaje final: " + puntaje);
+        location.reload();
+        return;
+      }
+
+      limpiarCanvas();
+      dibujarManzana();
+      moverCulebra();
+      dibujarCulebra();
+    }
+
+    function limpiarCanvas() {
+      ctx.fillStyle = "#000000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function dibujarCulebra() {
+      ctx.fillStyle = "#2e8b57";
+      culebra.forEach(parte => {
+        ctx.fillRect(parte.x, parte.y, tamanoBloque - 2, tamanoBloque - 2);
+      });
+    }
+
+    function moverCulebra() {
+      const cabeza = { x: culebra[0].x + dx, y: culebra[0].y + dy };
+      culebra.unshift(cabeza);
+
+      if (cabeza.x === manzana.x && cabeza.y === manzana.y) {
+        puntaje += 10;
+        elemPuntaje.textContent = puntaje;
+        generarManzana();
+      } else {
+        culebra.pop();
+      }
+    }
+
+    function generarManzana() {
+      manzana.x = Math.floor(Math.random() * (canvas.width / tamanoBloque)) * tamanoBloque;
+      manzana.y = Math.floor(Math.random() * (canvas.height / tamanoBloque)) * tamanoBloque;
+    }
+
+    function dibujarManzana() {
+      ctx.fillStyle = "#ff0000";
+      ctx.fillRect(manzana.x, manzana.y, tamanoBloque - 2, tamanoBloque - 2);
+    }
+
+    function cambiarDireccion(evento) {
+      const TECLA_IZQ = 37, TECLA_ARRIBA = 38, TECLA_DER = 39, TECLA_ABAJO = 40;
+      const tecla = evento.keyCode;
+
+      if (tecla === TECLA_IZQ && dx === 0) { dx = -tamanoBloque; dy = 0; }
+      if (tecla === TECLA_ARRIBA && dy === 0) { dx = 0; dy = -tamanoBloque; }
+      if (tecla === TECLA_DER && dx === 0) { dx = tamanoBloque; dy = 0; }
+      if (tecla === TECLA_ABAJO && dy === 0) { dx = 0; dy = tamanoBloque; }
+    }
+
+    function comprobarColision() {
+      const cabeza = culebra[0];
+      const colisionPared = cabeza.x < 0 || cabeza.x >= canvas.width || cabeza.y < 0 || cabeza.y >= canvas.height;
+      let colisionCuerpo = false;
+
+      for (let i = 1; i < culebra.length; i++) {
+        if (culebra[i].x === cabeza.x && culebra[i].y === cabeza.y) {
+          colisionCuerpo = true;
+          break;
+        }
+      }
+
+      return colisionPared || colisionCuerpo;
+    }
+  </script>
+</body>
+</html>
